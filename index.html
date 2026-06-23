@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Врата Судьбы — Самурайская Гача</title>
+    
+    <!-- Подключаем базу данных Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        /* =========================================
+           ВИЗУАЛЬНОЕ ОФОРМЛЕНИЕ (АНИМЕ & ЯПОНИЯ)
+           ========================================= */
+        :root {
+            --crimson: #9e1b34;     /* Темно-красный (цвет тории) */
+            --gold: #e6c553;        /* Золото */
+            --dark-bg: rgba(20, 15, 18, 0.92); /* Темный фон панелей */
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Georgia', serif;
+            color: #fff;
+            /* Аниме-фон с девушкой в японском стиле */
+            background: linear-gradient(rgba(10, 5, 10, 0.4), rgba(10, 5, 10, 0.8)), 
+                        url('https://images.wallpaperscraft.com/image/single/girl_katana_weapon_168853_1920x1080.jpg') center/cover no-repeat;
+            background-attachment: fixed;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: var(--dark-bg);
+            border: 2px solid var(--gold);
+            border-radius: 8px;
+            padding: 30px;
+            width: 95%;
+            max-width: 600px;
+            box-shadow: 0 0 40px rgba(158, 27, 52, 0.6), inset 0 0 20px rgba(230, 197, 83, 0.1);
+            text-align: center;
+            position: relative;
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Японский орнамент сверху */
+        .container::before {
+            content: "⛩️";
+            position: absolute;
+            top: -22px;
+            left: calc(50% - 20px);
+            font-size: 40px;
+            text-shadow: 0 0 10px rgba(255,0,0,0.5);
+        }
+
+        h1, h2, h3 {
+            color: var(--gold);
+            text-shadow: 2px 2px 4px #000;
+            margin-top: 0;
+            font-weight: normal;
+            letter-spacing: 1px;
+        }
+
+        h1 { border-bottom: 1px solid rgba(230, 197, 83, 0.3); padding-bottom: 10px; }
+
+        input, button, textarea {
+            font-family: inherit;
+            padding: 12px 20px;
+            margin: 10px 5px;
+            border-radius: 4px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input[type="text"], input[type="number"] {
+            background: rgba(255, 255, 255, 0.85);
+            color: #000;
+            border: 2px solid var(--gold);
+            font-weight: bold;
+            text-align: center;
+            transition: 0.3s;
+        }
+        
+        input[type="text"]:focus { background: #fff; box-shadow: 0 0 10px var(--gold); }
+
+        button {
+            background: var(--crimson);
+            color: #fff;
+            border: 1px solid var(--gold);
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+        }
+
+        button:hover { background: #c22040; box-shadow: 0 0 15px var(--crimson); transform: scale(1.02); }
+        button:active { transform: scale(0.98); }
+
+        .hidden { display: none !important; }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid rgba(230, 197, 83, 0.3);
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+
+        .currency { font-weight: bold; color: var(--gold); text-shadow: 0 0 5px rgba(230, 197, 83, 0.5); }
+
+        .card-box {
+            background: rgba(0, 0, 0, 0.5);
+            border-left: 3px solid var(--crimson);
+            padding: 15px;
+            text-align: left;
+            margin: 15px 0;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        /* Эффект крутки Гачи */
+        .gacha-result {
+            font-size: 20px;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            background: radial-gradient(circle, rgba(158,27,52,0.8) 0%, rgba(0,0,0,0.6) 100%);
+            border: 1px solid var(--gold);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .ssr-glow { text-shadow: 0 0 10px #ff00ff, 0 0 20px #ff00ff; color: #fff; font-weight: bold; font-size: 24px;}
+        .sr-glow { text-shadow: 0 0 10px var(--gold); color: var(--gold); font-weight: bold; }
+
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        /* Админ-панель */
+        .admin-area { text-align: left; background: #111; padding: 20px; border-radius: 8px; margin-top: 15px; }
+        .user-edit-row { border-bottom: 1px dashed #444; padding: 15px 0; }
+        textarea { width: 100%; height: 200px; background: #1e1e1e; color: #0f0; font-family: monospace; border: 1px solid #333; resize: vertical; }
+        .admin-btn { background: #28a745; border-color: #1e7e34; }
+        .admin-btn:hover { background: #218838; box-shadow: 0 0 10px #28a745; }
+    </style>
+</head>
+<body>
+
+    <!-- Экран Входа -->
+    <div class="container" id="screen-auth">
+        <h1>Врата Судьбы</h1>
+        <p style="color: #ccc; margin-bottom: 25px;">Путь открыт лишь для тех, кто помнит своё имя.</p>
+        <input type="text" id="input-username" placeholder="Ваш никнейм..." autocomplete="off">
+        <br>
+        <button onclick="handleLogin()" style="padding: 15px 30px; margin-top: 15px;">Войти в Храм</button>
+    </div>
+
+    <!-- Главный Экран Игрока -->
+    <div class="container hidden" id="screen-main">
+        <h2 id="txt-welcome">Добро пожаловать</h2>
+        
+        <div class="stats-bar">
+            <div>⚪ Серебро: <span id="val-silver" class="currency">0</span></div>
+            <div>🟡 Кристаллы: <span id="val-gold" class="currency">0</span></div>
+        </div>
+
+        <button onclick="handleLogout()" style="background: transparent; border: 1px solid #888; font-size: 12px; padding: 8px 15px;">Покинуть Храм</button>
+
+        <!-- Обменник -->
+        <div class="card-box">
+            <h3 style="margin-bottom: 5px;">⚖️ Лавка Торговца</h3>
+            <p style="margin: 0 0 10px 0; color: #bbb; font-size: 14px;">Курс: 100 Серебра = 1 Кристалл</p>
+            <button onclick="executeExchange()" style="font-size: 14px;">Обменять 100 Серебра</button>
+        </div>
+
+        <!-- Гача -->
+        <div class="card-box" style="border-left-color: var(--gold);">
+            <h3 style="margin-bottom: 5px;">🌸 Молитва: "Тени Эпохи"</h3>
+            <p style="margin: 0 0 10px 0; color: #bbb; font-size: 14px;">Цена призыва: 1 Кристалл</p>
+            <div style="font-size: 14px; color: #ddd; margin-bottom: 15px;">
+                ✨ <strong>Доступные души и реликвии:</strong><br>
+                <span style="color: #ff88ff;">[SSR]</span> Дух Древней Кицунэ (10%)<br>
+                <span style="color: var(--gold);">[SR]</span> Катана Мурамасы (30%)<br>
+                <span style="color: #aaa;">[R]</span> Свиток Ветра (60%)
+            </div>
+            <button onclick="executeGachaPull()" style="width: 100%; padding: 15px; font-size: 18px;">🏮 Призвать Духа</button>
+        </div>
+
+        <div id="gacha-result-display"></div>
+
+        <!-- Инвентарь -->
+        <div class="card-box" style="border-left-color: #555;">
+            <h3 style="margin-bottom: 5px;">🎒 Ваша Сумка</h3>
+            <div id="inventory-display" style="color: #ccc; font-size: 14px;">Пусто...</div>
+        </div>
+    </div>
+
+    <!-- Экран Администратора (MFASbeta) -->
+    <div class="container hidden" id="screen-admin">
+        <h1>Свиток Творца</h1>
+        <p style="color: #aaa; margin-top: -10px;">Режим Бога: <strong style="color: var(--gold);">MFASbeta</strong></p>
+        <button onclick="handleLogout()" style="background: transparent; border: 1px solid #888; font-size: 12px;">Выйти</button>
+        
+        <div class="admin-area">
+            <h3>👥 Живые Души (Игроки):</h3>
+            <div id="admin-players-cards"></div>
+
+            <hr style="border-color: #333; margin: 30px 0;">
+
+            <h3>📝 Резервная копия (Сырой JSON):</h3>
+            <p style="font-size:12px; color:#888;">Нажмите кнопку ниже, чтобы загрузить актуальный код базы. (Сделано вручную, чтобы не сбрасывать ваш ввод при автообновлении).</p>
+            <button onclick="loadJsonToTextarea()" style="font-size: 12px; margin-bottom: 10px;">📥 Загрузить код в окно</button>
+            <textarea id="admin-json-textarea" placeholder="Нажмите 'Загрузить код', чтобы увидеть базу..."></textarea>
+            <button onclick="saveRawJsonAdmin()" class="admin-btn">💾 Сохранить изменения JSON</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. НАСТРОЙКА БАЗЫ ДАННЫХ
+        // ==========================================
+        const firebaseConfig = {
+            databaseURL: "https://kodokuna-c8b95-default-rtdb.firebaseio.com/" 
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const isOnline = true;
+
+        let currentUsername = null;
+        let globalDbSnapshot = {}; 
+
+        // 2. НАСТРОЙКА ГАЧИ (ПУЛ НАГРАД)
+        const gachaPool = [
+            { name: "🔮 [SSR] Дух Древней Кицунэ", chance: 10, cssClass: "ssr-glow" },
+            { name: "⚔️ [SR] Катана Мурамасы", chance: 30, cssClass: "sr-glow" },
+            { name: "📜 [R] Свиток Ветра", chance: 60, cssClass: "" }
+        ];
+
+        // ==========================================
+        // 3. СИНХРОНИЗАЦИЯ И ДВИЖОК
+        // ==========================================
+        function initDatabaseSync(callback) {
+            firebase.database().ref('players').on('value', (snapshot) => {
+                globalDbSnapshot = snapshot.val() || {};
+                
+                // Умное обновление интерфейса без сброса textarea у админа
+                if (currentUsername) {
+                    if (currentUsername === "MFASbeta") {
+                        renderAdminCardsOnly(); 
+                    } else {
+                        renderPlayerPanel();
+                    }
+                }
+                
+                if(callback) { callback(); callback = null; }
+            });
+        }
+
+        function writeData(path, data) {
+            firebase.database().ref(path).set(data);
+        }
+
+        // ==========================================
+        // 4. ЛОГИКА АВТОРИЗАЦИИ
+        // ==========================================
+        function handleLogin() {
+            const name = document.getElementById('input-username').value.trim();
+            if (!name) return alert("Имя не может быть пустым!");
+
+            currentUsername = name;
+
+            initDatabaseSync(() => {
+                document.getElementById('screen-auth').classList.add('hidden');
+
+                if (currentUsername === "MFASbeta") {
+                    document.getElementById('screen-admin').classList.remove('hidden');
+                    renderAdminCardsOnly();
+                } else {
+                    if (!globalDbSnapshot[currentUsername]) {
+                        writeData(`players/${currentUsername}`, {
+                            silver: 500, gold: 5, inventory: ["🥢 Стартовый паек"]
+                        });
+                    }
+                    document.getElementById('screen-main').classList.remove('hidden');
+                    renderPlayerPanel();
+                }
+            });
+        }
+
+        function handleLogout() {
+            currentUsername = null;
+            document.getElementById('input-username').value = '';
+            document.getElementById('gacha-result-display').innerHTML = '';
+            document.getElementById('admin-json-textarea').value = '';
+            
+            document.getElementById('screen-main').classList.add('hidden');
+            document.getElementById('screen-admin').classList.add('hidden');
+            document.getElementById('screen-auth').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 5. ИНТЕРФЕЙС ИГРОКА И МЕХАНИКИ
+        // ==========================================
+        function renderPlayerPanel() {
+            const data = globalDbSnapshot[currentUsername];
+            if (!data) return;
+
+            document.getElementById('txt-welcome').innerText = `Душа: ${currentUsername}`;
+            document.getElementById('val-silver').innerText = data.silver || 0;
+            document.getElementById('val-gold').innerText = data.gold || 0;
+
+            const invBox = document.getElementById('inventory-display');
+            if (data.inventory && data.inventory.length > 0) {
+                invBox.innerHTML = data.inventory.map(item => `• ${item}`).join('<br>');
+            } else {
+                invBox.innerText = "Ветер гуляет в вашей сумке...";
+            }
+        }
+
+        function executeExchange() {
+            const data = globalDbSnapshot[currentUsername];
+            if (data.silver >= 100) {
+                data.silver -= 100;
+                data.gold = (data.gold || 0) + 1;
+                writeData(`players/${currentUsername}`, data);
+                
+                // Визуальный отклик
+                const btn = event.target;
+                const originalText = btn.innerText;
+                btn.innerText = "✔️ Успешно!";
+                btn.style.background = "#28a745";
+                setTimeout(() => { btn.innerText = originalText; btn.style.background = ""; }, 1000);
+            } else {
+                alert("Торговец качает головой: недостаточно Серебра!");
+            }
+        }
+
+        function executeGachaPull() {
+            const data = globalDbSnapshot[currentUsername];
+            if (!data.gold || data.gold < 1) {
+                return alert("У вас нет Кристаллов для призыва!");
+            }
+
+            data.gold -= 1;
+
+            // Рулетка шансов
+            let rand = Math.random() * 100;
+            let cumulativeChance = 0;
+            let rewardWon = gachaPool[gachaPool.length - 1]; 
+
+            for (let item of gachaPool) {
+                cumulativeChance += item.chance;
+                if (rand <= cumulativeChance) {
+                    rewardWon = item;
+                    break;
+                }
+            }
+
+            if (!data.inventory) data.inventory = [];
+            data.inventory.push(rewardWon.name);
+            writeData(`players/${currentUsername}`, data);
+
+            // Анимация результата
+            const resDisplay = document.getElementById('gacha-result-display');
+            resDisplay.innerHTML = `
+                <div class="gacha-result">
+                    <span style="color: #aaa; font-size: 14px;">Врата открываются...</span><br>
+                    <span class="${rewardWon.cssClass}">${rewardWon.name}</span>
+                </div>`;
+        }
+
+        // ==========================================
+        // 6. ИНТЕРФЕЙС АДМИНИСТРАТОРА
+        // ==========================================
+        function renderAdminCardsOnly() {
+            const cardsContainer = document.getElementById('admin-players-cards');
+            if (!cardsContainer) return;
+            cardsContainer.innerHTML = '';
+
+            for (let player in globalDbSnapshot) {
+                if (player === "MFASbeta") continue;
+                const pData = globalDbSnapshot[player];
+                
+                const card = document.createElement('div');
+                card.className = 'user-edit-row';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap: wrap;">
+                        <strong style="color:var(--gold); font-size:18px;">${player}</strong>
+                        <div>
+                            <span style="font-size:12px; color:#ccc;">Серебро:</span>
+                            <input type="number" id="adm-sil-${player}" value="${pData.silver || 0}" style="width:80px; padding:8px;">
+                            <span style="font-size:12px; color:#ccc;">Кристаллы:</span>
+                            <input type="number" id="adm-gld-${player}" value="${pData.gold || 0}" style="width:80px; padding:8px;">
+                            <button onclick="saveSinglePlayerAdmin('${player}')" style="padding:8px 15px; font-size:12px;">Записать</button>
+                        </div>
+                    </div>
+                    <div style="font-size:13px; color:#888; margin-top:10px;">Инвентарь: ${(pData.inventory || []).join(' | ') || 'Пусто'}</div>
+                `;
+                cardsContainer.appendChild(card);
+            }
+
+            if (Object.keys(globalDbSnapshot).length <= 1) {
+                cardsContainer.innerHTML = '<p style="color:#666;">В мире пока нет душ...</p>';
+            }
+        }
+
+        function saveSinglePlayerAdmin(player) {
+            const newSilver = parseInt(document.getElementById(`adm-sil-${player}`).value) || 0;
+            const newGold = parseInt(document.getElementById(`adm-gld-${player}`).value) || 0;
+
+            globalDbSnapshot[player].silver = newSilver;
+            globalDbSnapshot[player].gold = newGold;
+
+            writeData(`players/${player}`, globalDbSnapshot[player]);
+            alert(`Данные ${player} сохранены!`);
+        }
+
+        // Ручное управление JSON (чтобы не сбрасывалось само)
+        function loadJsonToTextarea() {
+            const textarea = document.getElementById('admin-json-textarea');
+            textarea.value = JSON.stringify(globalDbSnapshot, null, 4);
+        }
+
+        function saveRawJsonAdmin() {
+            const textarea = document.getElementById('admin-json-textarea');
+            try {
+                if (!textarea.value.trim()) return alert("Поле пустое!");
+                const parsedJson = JSON.parse(textarea.value);
+                writeData('players', parsedJson);
+                alert("Глобальные изменения применены!");
+            } catch (e) {
+                alert("Ошибка синтаксиса JSON! Проверьте скобки и запятые.");
+            }
+        }
+    </script>
+</body>
+</html>
